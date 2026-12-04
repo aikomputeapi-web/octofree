@@ -1,0 +1,7 @@
+target/
+cloudflare/node_modules/
+cloudflare/.wrangler/
+*.db
+*.db-wal
+*.db-shm
+.env

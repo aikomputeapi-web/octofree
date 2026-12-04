@@ -1,0 +1,14 @@
+name = "octofree-cloud"
+main = "src/index.ts"
+compatibility_date = "2025-04-01"
+
+[vars]
+APP_NAME = "OctoFree Cloud"
+
+[[kv_namespaces]]
+binding = "OCTO_KV"
+id = "0dfdccd282a044a4bd5a5048c9a3a93e"
+
+[[r2_buckets]]
+binding = "OCTO_R2"
+bucket_name = "octofree-profiles"

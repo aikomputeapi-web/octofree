@@ -1,0 +1,31 @@
+# OctoFree Cloud Browser Node — Ultra-lightweight Rust + Stealth Chromium
+# Deploy on Railway, Fly.io, Render, or any $5 Linux VPS
+FROM rust:1.86-slim-bookworm AS builder
+WORKDIR /build
+RUN apt-get update && apt-get install -y --no-install-recommends pkg-config libssl-dev && rm -rf /var/lib/apt/lists/*
+COPY Cargo.toml Cargo.lock* ./
+COPY src ./src
+RUN cargo build --release
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates curl python3 python3-pip xvfb \
+    libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 \
+    libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2 \
+    libpango-1.0-0 libcairo2 fonts-liberation fonts-noto-color-emoji \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install stealth Chromium (CloakBrowser community binary) or fallback to Chromium
+RUN pip3 install --no-cache-dir --break-system-packages cloakbrowser && \
+    python3 -c "from cloakbrowser.download import ensure_binary; print(ensure_binary())" || \
+    (apt-get update && apt-get install -y --no-install-recommends chromium && rm -rf /var/lib/apt/lists/*)
+
+COPY --from=builder /build/target/release/octofree /usr/local/bin/octofree
+
+ENV OCTOFREE_PORT=58888 \
+    OCTOFREE_CLOUD_NODE=1 \
+    DISPLAY=:99
+
+EXPOSE 58888
+
+CMD ["sh", "-c", "Xvfb :99 -screen 0 1920x1080x24 -ac +extension GLX +render -noreset & exec octofree cloud-node --host 0.0.0.0 --port ${OCTOFREE_PORT:-58888}"]

@@ -1,0 +1,16 @@
+services:
+  octofree-cloud-node:
+    build:
+      context: .
+      dockerfile: Dockerfile.cloud-node
+    ports:
+      - "58888:58888"
+    environment:
+      - OCTOFREE_PORT=58888
+      - OCTOFREE_CLOUD_URL=${OCTOFREE_CLOUD_URL:-https://octofree-cloud.michaelcord17.workers.dev}
+      - OCTOFREE_WORKSPACE_KEY=${OCTOFREE_WORKSPACE_KEY:-}
+      - OCTOFREE_NODE_PUBLIC_URL=${OCTOFREE_NODE_PUBLIC_URL:-http://localhost:58888}
+      - OCTOFREE_NODE_REGION=${OCTOFREE_NODE_REGION:-us-east}
+      - OCTOFREE_MAX_CONCURRENT=${OCTOFREE_MAX_CONCURRENT:-10}
+    shm_size: "2gb"
+    restart: unless-stopped

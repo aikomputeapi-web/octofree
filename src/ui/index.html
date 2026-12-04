@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>OctoFree — Open-Source Anti-Detect Browser</title>
+<style>
+:root{
+  --bg:#0b0f17;--bg2:#111724;--bg3:#172033;--border:#233049;
+  --text:#e6edf3;--muted:#8b9bb4;--accent:#3b82f6;--accent2:#2563eb;
+  --green:#10b981;--red:#ef4444;--amber:#f59e0b;--purple:#8b5cf6;--cyan:#06b6d4;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--text);display:flex;height:100vh;overflow:hidden;font-size:13px}
+/* Sidebar */
+.sidebar{width:225px;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0}
+.brand{padding:16px 16px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#3b82f6,#8b5cf6);display:grid;place-items:center;font-weight:800;font-size:15px;color:#fff}
+.brand h1{margin:0;font-size:15px;font-weight:700;letter-spacing:.2px}
+.brand small{display:block;color:var(--green);font-size:10px;font-weight:600}
+.nav{padding:10px 8px;flex:1;overflow-y:auto}
+.nav-item{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;border-radius:8px;cursor:pointer;color:var(--muted);font-weight:500;margin-bottom:3px;transition:.12s}
+.nav-item:hover{background:var(--bg3);color:var(--text)}
+.nav-item.active{background:rgba(59,130,246,.16);color:#60a5fa}
+.pill{background:var(--bg3);color:var(--text);font-size:11px;padding:1px 7px;border-radius:999px;font-weight:600}
+.sys-box{padding:12px;border-top:1px solid var(--border);font-size:11px;color:var(--muted);line-height:1.5}
+.sys-box b{color:var(--text)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.dot.ok{background:var(--green)}.dot.warn{background:var(--amber)}
+
+/* Main */
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.topbar{height:56px;border-bottom:1px solid var(--border);background:var(--bg2);padding:0 18px;display:flex;align-items:center;gap:10px;flex-shrink:0}
+.search{flex:1;max-width:360px;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:8px;outline:none;font-size:13px}
+.search:focus{border-color:var(--accent)}
+.btn{background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:7px 12px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:5px;transition:.12s;white-space:nowrap}
+.btn:hover{border-color:#3b5077;background:#1e293b}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent2)}
+.btn-green{background:rgba(16,185,129,.15);border-color:rgba(16,185,129,.4);color:#34d399}
+.btn-green:hover{background:rgba(16,185,129,.25)}
+.btn-cyan{background:rgba(6,182,212,.15);border-color:rgba(6,182,212,.4);color:#22d3ee}
+.btn-red{background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.4);color:#f87171}
+.btn-sm{padding:4px 8px;font-size:11px;border-radius:6px}
+
+.content{flex:1;overflow:auto;padding:16px 18px}
+.bulk-bar{background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.35);border-radius:9px;padding:8px 12px;margin-bottom:12px;display:none;align-items:center;gap:8px;flex-wrap:wrap}
+.bulk-bar.show{display:flex}
+
+/* Table */
+table{width:100%;border-collapse:collapse;background:var(--bg2);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+th{text-align:left;padding:10px 12px;background:#0e1420;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:10px 12px;border-bottom:1px solid #1b2436;vertical-align:middle}
+tr:hover td{background:rgba(255,255,255,.02)}
+.tag{display:inline-block;background:#1e293b;color:#93c5fd;padding:2px 7px;border-radius:999px;font-size:11px;margin:1px 3px 1px 0}
+.status{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600}
+.st-Ready{background:rgba(16,185,129,.15);color:#34d399}
+.st-Running{background:rgba(59,130,246,.2);color:#60a5fa}
+.st-New{background:rgba(139,92,246,.15);color:#a78bfa}
+.st-Warming{background:rgba(245,158,11,.15);color:#fbbf24}
+.st-Banned{background:rgba(239,68,68,.15);color:#f87171}
+.actions{display:flex;gap:4px;flex-wrap:wrap}
+
+/* Cards & Forms */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:18px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:15px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px;font-weight:600}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:8px 10px;border-radius:7px;font-size:12px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+.row{display:flex;gap:8px;align-items:center}
+
+/* Modal */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;place-items:center;z-index:50;padding:16px}
+.modal-bg.open{display:grid}
+.modal{background:var(--bg2);border:1px solid var(--border);border-radius:14px;width:min(820px,96vw);max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.modal-head{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.modal-head h3{margin:0;font-size:15px}
+.modal-body{padding:16px 18px;overflow:auto;flex:1}
+.modal-foot{padding:12px 18px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:14px}
+.tab{padding:8px 14px;cursor:pointer;color:var(--muted);font-weight:600;border-bottom:2px solid transparent}
+.tab.active{color:#60a5fa;border-color:#3b82f6}
+.tab-pane{display:none}.tab-pane.active{display:block}
+
+/* Cloud Stream Viewer */
+.cloud-modal{width:min(1180px,98vw);height:90vh}
+.stream-bar{display:flex;gap:8px;padding:10px 14px;background:#0e1420;border-bottom:1px solid var(--border)}
+.stream-wrap{flex:1;background:#000;display:grid;place-items:center;overflow:hidden;position:relative}
+#streamCanvas{max-width:100%;max-height:100%;cursor:pointer;outline:none}
+
+/* Toast */
+#toast{position:fixed;bottom:18px;right:18px;background:#1e293b;border:1px solid #3b82f6;color:#fff;padding:10px 16px;border-radius:9px;font-size:12px;font-weight:600;display:none;z-index:99;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="brand">
+    <div class="logo">O</div>
+    <div>
+      <h1>OctoFree</h1>
+      <small>100% Free &amp; Open Source</small>
+    </div>
+  </div>
+  <nav class="nav">
+    <div class="nav-item active" onclick="switchView('profiles',this)"><span>Profiles</span><span class="pill" id="cnt-profiles">0</span></div>
+    <div class="nav-item" onclick="switchView('proxies',this)"><span>Proxies</span><span class="pill" id="cnt-proxies">0</span></div>
+    <div class="nav-item" onclick="switchView('templates',this)"><span>Templates</span><span class="pill" id="cnt-templates">0</span></div>
+    <div class="nav-item" onclick="switchView('cloud',this)"><span>Cloud Sync &amp; Share</span><span class="pill" id="cnt-cloud">R2</span></div>
+    <div class="nav-item" onclick="switchView('cloudnodes',this)"><span>Cloud Browsers</span><span class="pill" id="cnt-running">0</span></div>
+    <div class="nav-item" onclick="switchView('trash',this)"><span>Trash</span><span class="pill" id="cnt-trash">0</span></div>
+    <div class="nav-item" onclick="switchView('settings',this)"><span>Settings &amp; API</span></div>
+  </nav>
+  <div class="sys-box" id="sysBox">Loading engine...</div>
+</aside>
+
+<main class="main">
+  <header class="topbar">
+    <input class="search" id="searchInput" placeholder="Search profiles by title, tag, or ID..." oninput="loadProfiles()" />
+    <button class="btn btn-primary" onclick="quickProfile()">+ Quick Profile</button>
+    <button class="btn" onclick="openProfileModal()">+ New Profile</button>
+    <button class="btn" onclick="bulkCreatePrompt()">+ Bulk Create</button>
+    <button class="btn btn-cyan" onclick="openImportShare()">Import Share</button>
+    <button class="btn btn-red" onclick="stopAll()">Stop All</button>
+  </header>
+
+  <section class="content">
+    <!-- PROFILES VIEW -->
+    <div id="view-profiles" class="view">
+      <div class="bulk-bar" id="bulkBar">
+        <b id="bulkCount">0 selected</b>
+        <button class="btn btn-sm" onclick="bulkTag()">+ Add Tag</button>
+        <button class="btn btn-sm" onclick="bulkStop()">Stop</button>
+        <button class="btn btn-sm btn-red" onclick="bulkDelete()">Move to Trash</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:28px"><input type="checkbox" id="chkAll" onchange="toggleAll(this.checked)" /></th>
+            <th>Profile</th>
+            <th>Status</th>
+            <th>Fingerprint</th>
+            <th>Proxy</th>
+            <th>Tags</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="profilesBody"></tbody>
+      </table>
+    </div>
+
+    <!-- PROXIES VIEW -->
+    <div id="view-proxies" class="view" style="display:none">
+      <div class="card">
+        <h2>Add Proxy (HTTP / HTTPS / SOCKS5 — Zero-Popup Rust Auth Bridge)</h2>
+        <div class="grid3">
+          <div><label>Title</label><input id="pxTitle" placeholder="US Residential #1" /></div>
+          <div><label>Protocol</label><select id="pxProto"><option value="http">HTTP</option><option value="https">HTTPS</option><option value="socks5">SOCKS5</option></select></div>
+          <div><label>Host</label><input id="pxHost" placeholder="1.2.3.4 or proxy.domain.com" /></div>
+          <div><label>Port</label><input id="pxPort" type="number" placeholder="8080" /></div>
+          <div><label>Username (optional)</label><input id="pxUser" /></div>
+          <div><label>Password (optional)</label><input id="pxPass" type="password" /></div>
+        </div>
+        <div style="margin-top:12px" class="row">
+          <button class="btn btn-primary" onclick="addProxy()">Save Proxy</button>
+          <button class="btn" onclick="testDirectIp()">Test My Direct IP</button>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>Title</th><th>Endpoint</th><th>Last IP / Geo</th><th>Latency</th><th>Actions</th></tr></thead>
+        <tbody id="proxiesBody"></tbody>
+      </table>
+    </div>
+
+    <!-- TEMPLATES VIEW -->
+    <div id="view-templates" class="view" style="display:none">
+      <div class="card">
+        <h2>Create Reusable Profile Template</h2>
+        <div class="grid3">
+          <div><label>Template Name</label><input id="tplName" placeholder="Facebook Ads US" /></div>
+          <div><label>OS</label><select id="tplOs"><option value="windows">Windows</option><option value="macos">macOS</option><option value="linux">Linux</option></select></div>
+          <div><label>Default Tags (comma)</label><input id="tplTags" placeholder="ads,us" /></div>
+        </div>
+        <div style="margin-top:10px"><button class="btn btn-primary" onclick="addTemplate()">Save Template</button></div>
+      </div>
+      <table>
+        <thead><tr><th>Name</th><th>OS</th><th>Tags</th><th>Actions</th></tr></thead>
+        <tbody id="templatesBody"></tbody>
+      </table>
+    </div>
+
+    <!-- CLOUD SYNC & SHARING VIEW -->
+    <div id="view-cloud" class="view" style="display:none">
+      <div class="card">
+        <h2>Cloudflare Workers + R2 + KV Sync (Free Tier — 100+ / Unlimited Profiles)</h2>
+        <p style="color:var(--muted);margin-top:0">All profile data (cookies, storage, bookmarks, fingerprint) is compressed and encrypted locally with <b>AES-256-GCM</b> before uploading to your Cloudflare R2 bucket.</p>
+        <div class="grid2">
+          <div><label>Cloud Control Plane URL</label><input id="clUrl" /></div>
+          <div><label>Workspace API Key</label><input id="clKey" placeholder="Click 'Create Free Workspace' or paste existing key" /></div>
+          <div><label>E2E Encryption Passphrase</label><input id="clPass" type="password" /></div>
+          <div style="display:flex;align-items:flex-end;gap:8px">
+            <button class="btn btn-primary" onclick="createWorkspace()">Create Free Workspace</button>
+            <button class="btn btn-green" onclick="saveCloudSettings()">Save</button>
+            <button class="btn btn-cyan" onclick="pullCloud()">Pull All From Cloud</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Import Shared Profile (One-Click Share Token)</h2>
+        <div class="row">
+          <input id="shareImportInput" placeholder="Paste octo_share_... token or full share URL" />
+          <button class="btn btn-primary" onclick="doImportShare()">Import Profile</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CLOUD BROWSERS VIEW -->
+    <div id="view-cloudnodes" class="view" style="display:none">
+      <div class="card">
+        <h2>Running Browsers &amp; Cloud Browser Nodes</h2>
+        <p style="color:var(--muted);margin-top:0">Click <b>Cloud</b> on any profile to launch a headless stealth browser and control it live right here via low-latency CDP WebSocket streaming, or connect remote Docker/Railway/VPS nodes via <code>octofree cloud-node</code>.</p>
+        <div id="runningList"></div>
+      </div>
+      <div class="card">
+        <h2>Registered Remote Cloud Nodes (Cloudflare Registry)</h2>
+        <div id="cloudNodesList" style="color:var(--muted)">Loading...</div>
+      </div>
+    </div>
+
+    <!-- TRASH VIEW -->
+    <div id="view-trash" class="view" style="display:none">
+      <table>
+        <thead><tr><th>Profile</th><th>Deleted At</th><th>Actions</th></tr></thead>
+        <tbody id="trashBody"></tbody>
+      </table>
+    </div>
+
+    <!-- SETTINGS VIEW -->
+    <div id="view-settings" class="view" style="display:none">
+      <div class="card">
+        <h2>Engine &amp; Browser Settings</h2>
+        <div class="grid2">
+          <div><label>Custom Browser Binary Path (leave blank for auto CloakBrowser stealth)</label><input id="setBin" /></div>
+          <div><label>Default Start URL</label><input id="setStartUrl" /></div>
+        </div>
+        <div style="margin-top:10px" class="row">
+          <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer"><input type="checkbox" id="setAutoSync" style="width:auto" /> Auto-sync profile to Cloudflare R2 on browser close</label>
+        </div>
+        <div style="margin-top:12px"><button class="btn btn-primary" onclick="saveGeneralSettings()">Save Settings</button></div>
+      </div>
+      <div class="card">
+        <h2>Local REST &amp; CDP Automation API (Octo Browser Compatible)</h2>
+        <pre style="background:var(--bg);padding:12px;border-radius:8px;overflow:auto;color:#7dd3fc;font-size:12px">GET  /api/profiles                List all profiles + running CDP ws_endpoints
+POST /api/profiles/quick          Create a realistic stealth profile in 1 click
+POST /api/profiles/:id/start      Launch local stealth browser (returns ws_endpoint + debug_port)
+POST /api/profiles/:id/cloud-start Launch headless cloud browser + live stream WS
+POST /api/profiles/:id/stop       Stop browser &amp; clean process tree
+POST /api/profiles/:id/stealth-audit Run automated stealth verification suite
+POST /api/profiles/:id/cookie-robot  Warm cookies on target URLs headlessly
+POST /api/cloud/shares            Create E2E encrypted share link (Cloudflare R2+KV)</pre>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- PROFILE EDITOR MODAL -->
+<div class="modal-bg" id="profileModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="pmTitle">Create Profile</h3>
+      <button class="btn btn-sm" onclick="closeModal('profileModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab('t-gen',this)">General</div>
+        <div class="tab" onclick="switchTab('t-fp',this)">Fingerprint</div>
+        <div class="tab" onclick="switchTab('t-px',this)">Proxy</div>
+        <div class="tab" onclick="switchTab('t-st',this)">Storage &amp; Cookies</div>
+      </div>
+      <input type="hidden" id="pmId" />
+      <div id="t-gen" class="tab-pane active">
+        <div class="grid2">
+          <div><label>Title</label><input id="fTitle" placeholder="My Stealth Profile" /></div>
+          <div><label>Status</label><select id="fStatus"><option>Ready</option><option>New</option><option>Active</option><option>Warming</option><option>Banned</option></select></div>
+          <div><label>Tags (comma separated)</label><input id="fTags" placeholder="agency,us,ads" /></div>
+          <div><label>Color</label><input id="fColor" type="color" value="#3b82f6" style="height:34px;padding:2px" /></div>
+        </div>
+        <div style="margin-top:10px"><label>Description / Notes</label><textarea id="fDesc" rows="2"></textarea></div>
+        <div style="margin-top:10px"><label>Start Pages (one URL per line)</label><textarea id="fStartPages" rows="2" placeholder="https://example.com"></textarea></div>
+      </div>
+
+      <div id="t-fp" class="tab-pane">
+        <div class="row" style="margin-bottom:10px">
+          <select id="fOs" style="width:140px"><option value="windows">Windows</option><option value="macos">macOS</option><option value="linux">Linux</option></select>
+          <button class="btn btn-primary btn-sm" onclick="randomizeFp()">🎲 Generate Real-Device Fingerprint</button>
+        </div>
+        <div class="grid3">
+          <div><label>Deterministic Seed</label><input id="fSeed" type="number" /></div>
+          <div><label>CPU Cores</label><input id="fCores" type="number" /></div>
+          <div><label>RAM (GB)</label><input id="fRam" type="number" /></div>
+          <div><label>Screen Width</label><input id="fSw" type="number" /></div>
+          <div><label>Screen Height</label><input id="fSh" type="number" /></div>
+          <div><label>Timezone</label><input id="fTz" placeholder="America/New_York" /></div>
+          <div><label>Canvas</label><select id="fCanvas"><option value="noise">Noise</option><option value="real">Real</option><option value="off">Off</option></select></div>
+          <div><label>WebGL</label><select id="fWebgl"><option value="noise">Noise</option><option value="real">Real</option><option value="off">Off</option></select></div>
+          <div><label>WebRTC</label><select id="fWebrtc"><option value="altered">Altered (Proxy IP)</option><option value="disabled">Disabled</option><option value="real">Real</option></select></div>
+        </div>
+        <div class="grid2" style="margin-top:10px">
+          <div><label>WebGL Vendor</label><input id="fGlVendor" /></div>
+          <div><label>WebGL Renderer</label><input id="fGlRenderer" /></div>
+        </div>
+        <div style="margin-top:10px"><label>User-Agent</label><input id="fUa" /></div>
+      </div>
+
+      <div id="t-px" class="tab-pane">
+        <div class="grid2">
+          <div><label>Saved Proxy</label><select id="fProxyId"><option value="">Direct (No Proxy)</option></select></div>
+          <div><label>Or Inline Proxy URL</label><input id="fInlineProxy" placeholder="http://user:pass@host:port or socks5://..." /></div>
+        </div>
+      </div>
+
+      <div id="t-st" class="tab-pane">
+        <div><label>Cookies (JSON array)</label><textarea id="fCookies" rows="5" placeholder='[{"name":"sid","value":"...","domain":".example.com"}]'></textarea></div>
+        <div style="margin-top:10px"><label>Unpacked Extension Paths (one per line)</label><textarea id="fExts" rows="2"></textarea></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeModal('profileModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveProfile()">Save Profile</button>
+    </div>
+  </div>
+</div>
+
+<!-- LIVE CLOUD BROWSER STREAM MODAL -->
+<div class="modal-bg" id="cloudModal">
+  <div class="modal cloud-modal">
+    <div class="modal-head">
+      <h3 id="cmTitle">Cloud Browser Live Session</h3>
+      <div class="row">
+        <span class="pill" id="cmStatus">Connecting...</span>
+        <button class="btn btn-sm btn-red" onclick="closeCloudViewer(true)">Stop &amp; Close</button>
+        <button class="btn btn-sm" onclick="closeCloudViewer(false)">Detach</button>
+      </div>
+    </div>
+    <div class="stream-bar">
+      <input id="streamUrl" placeholder="Enter URL and press Enter..." onkeydown="if(event.key==='Enter')streamNav()" />
+      <button class="btn btn-primary btn-sm" onclick="streamNav()">Go</button>
+      <button class="btn btn-sm" onclick="streamReload()">Reload</button>
+    </div>
+    <div class="stream-wrap">
+      <canvas id="streamCanvas" tabindex="0" width="1366" height="768"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- AUDIT / RESULT MODAL -->
+<div class="modal-bg" id="infoModal">
+  <div class="modal" style="width:min(660px,94vw)">
+    <div class="modal-head"><h3 id="imTitle">Result</h3><button class="btn btn-sm" onclick="closeModal('infoModal')">✕</button></div>
+    <div class="modal-body" id="imBody"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+let PROFILES=[], RUNNING={}, PROXIES=[], TEMPLATES=[], SETTINGS={}, SELECTED=new Set(), EDIT_FP=null;
+let STREAM_WS=null, STREAM_PROFILE_ID=null, STREAM_META={deviceWidth:1366,deviceHeight:768};
+
+const $ = id => document.getElementById(id);
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.style.display='block'; clearTimeout(t._tm); t._tm=setTimeout(()=>t.style.display='none',3200); }
+async function api(path, opts={}){
+  const r = await fetch(path, {headers:{'Content-Type':'application/json'}, ...opts});
+  return r.json();
+}
+function closeModal(id){ $(id).classList.remove('open'); }
+function switchTab(id, el){
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.tab-pane').forEach(x=>x.classList.remove('active'));
+  el.classList.add('active'); $(id).classList.add('active');
+}
+function switchView(name, el){
+  document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+  if(el) el.classList.add('active');
+  document.querySelectorAll('.view').forEach(x=>x.style.display='none');
+  $('view-'+name).style.display='block';
+  if(name==='profiles') loadProfiles();
+  if(name==='proxies') loadProxies();
+  if(name==='templates') loadTemplates();
+  if(name==='trash') loadTrash();
+  if(name==='cloud' || name==='settings') loadSettings();
+  if(name==='cloudnodes') loadCloudNodes();
+}
+
+async function init(){
+  await Promise.all([loadHealth(), loadProxies(), loadProfiles(), loadTemplates(), loadSettings()]);
+  setInterval(loadHealth, 5000);
+}
+
+async function loadHealth(){
+  const h = await api('/api/health');
+  $('cnt-profiles').textContent = h.profiles_active ?? 0;
+  $('cnt-trash').textContent = h.profiles_trash ?? 0;
+  $('cnt-running').textContent = h.browsers_running ?? 0;
+  const b = h.browser;
+  $('sysBox').innerHTML = `
+    <div><span class="dot ${b?'ok':'warn'}"></span><b>${b ? (b.is_patched_stealth ? 'CloakBrowser C++ Stealth' : b.kind) : 'No Browser Found'}</b></div>
+    <div>Core: <b>Rust + SQLite WAL</b></div>
+    <div>Cloud: <b>${h.cloud_configured ? 'Connected (CF R2)' : 'Not linked'}</b></div>`;
+}
+
+async function loadProfiles(){
+  const q = encodeURIComponent($('searchInput').value.trim());
+  const d = await api('/api/profiles' + (q ? `?search=${q}` : ''));
+  PROFILES = d.profiles || [];
+  RUNNING = {};
+  (d.running || []).forEach(r => RUNNING[r.profile_id] = r);
+  $('cnt-profiles').textContent = PROFILES.length;
+  $('cnt-running').textContent = Object.keys(RUNNING).length;
+  renderProfiles();
+}
+
+function renderProfiles(){
+  const tb = $('profilesBody');
+  if(!PROFILES.length){
+    tb.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:34px">No profiles yet. Click <b>+ Quick Profile</b> or <b>+ Bulk Create</b> to spin up 100+ stealth profiles instantly.</td></tr>`;
+    return;
+  }
+  tb.innerHTML = PROFILES.map(p => {
+    const run = RUNNING[p.id];
+    const fp = p.fingerprint || {};
+    const px = p.inline_proxy ? p.inline_proxy.replace(/\/\/.*@/, '//***@') : (PROXIES.find(x=>x.id===p.proxy_id)?.title || 'Direct');
+    const tags = (p.tags||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join('');
+    const st = run ? 'Running' : (p.status || 'Ready');
+    return `<tr>
+      <td><input type="checkbox" ${SELECTED.has(p.id)?'checked':''} onchange="toggleSel('${p.id}',this.checked)" /></td>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="width:10px;height:10px;border-radius:50%;background:${esc(p.color||'#3b82f6')};flex-shrink:0"></span>
+          <div><b>${esc(p.title)}</b> ${p.cloud_synced?'<span class="tag" style="background:rgba(16,185,129,.15);color:#34d399">Synced</span>':''}<div style="color:var(--muted);font-size:11px">${esc(p.id)}${p.description?' · '+esc(p.description):''}</div></div>
+        </div>
+      </td>
+      <td><span class="status st-${st}">${st}</span>${run?`<div style="font-size:10px;color:var(--muted)">CDP :${run.debug_port}</div>`:''}</td>
+      <td style="font-size:11px;color:var(--muted)"><b>${esc(fp.os||'win')}</b> · seed ${fp.seed}<br/>${fp.screen_width}x${fp.screen_height} · ${fp.hardware_concurrency}c/${fp.device_memory}G</td>
+      <td style="font-size:11px">${esc(px)}</td>
+      <td>${tags || '<span style="color:var(--muted)">—</span>'}</td>
+      <td>
+        <div class="actions">
+          ${run
+            ? `<button class="btn btn-sm btn-red" onclick="stopProf('${p.id}')">Stop</button>
+               <button class="btn btn-sm btn-cyan" onclick="attachCloudViewer('${p.id}','${esc(p.title)}')">View</button>`
+            : `<button class="btn btn-sm btn-green" onclick="startProf('${p.id}')">Start</button>
+               <button class="btn btn-sm btn-cyan" onclick="startCloudProf('${p.id}','${esc(p.title)}')">Cloud</button>`
+          }
+          <button class="btn btn-sm" title="Stealth Audit" onclick="auditProf('${p.id}')">Shield</button>
+          <button class="btn btn-sm" title="Cookie Robot" onclick="cookieRobot('${p.id}')">Warm</button>
+          <button class="btn btn-sm" title="Share Profile via Cloudflare R2" onclick="shareProf('${p.id}')">Share</button>
+          <button class="btn btn-sm" onclick="editProf('${p.id}')">Edit</button>
+          <button class="btn btn-sm" onclick="cloneProf('${p.id}')">Clone</button>
+          <button class="btn btn-sm btn-red" onclick="delProf('${p.id}')">✕</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+  updateBulkBar();
+}
+
+function esc(s){ return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function toggleSel(id, on){ on?SELECTED.add(id):SELECTED.delete(id); updateBulkBar(); }
+function toggleAll(on){ SELECTED.clear(); if(on) PROFILES.forEach(p=>SELECTED.add(p.id)); renderProfiles(); }
+function updateBulkBar(){
+  $('bulkCount').textContent = `${SELECTED.size} selected`;
+  $('bulkBar').classList.toggle('show', SELECTED.size>0);
+}
+
+async function quickProfile(){
+  const r = await api('/api/profiles/quick',{method:'POST'});
+  if(r.ok){ toast('Created '+r.profile.title); loadProfiles(); }
+}
+async function bulkCreatePrompt(){
+  const n = parseInt(prompt('How many stealth profiles to create? (e.g. 10, 50, 100)', '25')||'0', 10);
+  if(!n || n<1) return;
+  const prefix = prompt('Name prefix:', 'Account') || 'Account';
+  const r = await api('/api/profiles/bulk-create',{method:'POST',body:JSON.stringify({count:n,prefix,os:'windows',tags:['bulk']})});
+  if(r.ok){ toast(`Created ${r.created} profiles!`); loadProfiles(); }
+}
+
+async function openProfileModal(p=null){
+  $('pmId').value = p ? p.id : '';
+  $('pmTitle').textContent = p ? `Edit: ${p.title}` : 'Create Stealth Profile';
+  $('fTitle').value = p ? p.title : '';
+  $('fStatus').value = p ? p.status : 'Ready';
+  $('fTags').value = p ? (p.tags||[]).join(', ') : '';
+  $('fColor').value = p ? (p.color||'#3b82f6') : '#3b82f6';
+  $('fDesc').value = p ? (p.description||'') : '';
+  $('fStartPages').value = p ? (p.start_pages||[]).join('\n') : '';
+  $('fInlineProxy').value = p ? (p.inline_proxy||'') : '';
+  $('fCookies').value = p ? (p.cookies_json||'') : '';
+  $('fExts').value = p ? (p.extensions||[]).join('\n') : '';
+  const sel = $('fProxyId');
+  sel.innerHTML = '<option value="">Direct (No Proxy)</option>' + PROXIES.map(x=>`<option value="${x.id}">${esc(x.title)} (${x.protocol}://${x.host}:${x.port})</option>`).join('');
+  sel.value = p?.proxy_id || '';
+
+  if(p && p.fingerprint){ EDIT_FP = {...p.fingerprint}; fillFpFields(EDIT_FP); }
+  else { await randomizeFp(); }
+  $('profileModal').classList.add('open');
+}
+function fillFpFields(fp){
+  $('fOs').value = fp.os || 'windows';
+  $('fSeed').value = fp.seed;
+  $('fCores').value = fp.hardware_concurrency;
+  $('fRam').value = fp.device_memory;
+  $('fSw').value = fp.screen_width;
+  $('fSh').value = fp.screen_height;
+  $('fTz').value = fp.timezone || 'America/New_York';
+  $('fCanvas').value = fp.canvas_mode || 'noise';
+  $('fWebgl').value = fp.webgl_mode || 'noise';
+  $('fWebrtc').value = fp.webrtc_mode || 'altered';
+  $('fGlVendor').value = fp.webgl_vendor || '';
+  $('fGlRenderer').value = fp.webgl_renderer || '';
+  $('fUa').value = fp.user_agent || '';
+}
+async function randomizeFp(){
+  const os = $('fOs').value || 'windows';
+  const r = await api('/api/fingerprint/generate?os='+os);
+  if(r.ok){ EDIT_FP = r.fingerprint; fillFpFields(EDIT_FP); }
+}
+async function editProf(id){
+  const p = PROFILES.find(x=>x.id===id);
+  if(p) openProfileModal(p);
+}
+async function saveProfile(){
+  const id = $('pmId').value;
+  const fp = {
+    ...(EDIT_FP || {}),
+    os: $('fOs').value,
+    seed: parseInt($('fSeed').value||'12345',10),
+    hardware_concurrency: parseInt($('fCores').value||'8',10),
+    device_memory: parseInt($('fRam').value||'16',10),
+    screen_width: parseInt($('fSw').value||'1920',10),
+    screen_height: parseInt($('fSh').value||'1080',10),
+    timezone: $('fTz').value.trim() || 'America/New_York',
+    canvas_mode: $('fCanvas').value,
+    webgl_mode: $('fWebgl').value,
+    webrtc_mode: $('fWebrtc').value,
+    webgl_vendor: $('fGlVendor').value,
+    webgl_renderer: $('fGlRenderer').value,
+    user_agent: $('fUa').value
+  };
+  const payload = {
+    title: $('fTitle').value.trim() || 'Stealth Profile',
+    status: $('fStatus').value,
+    color: $('fColor').value,
+    description: $('fDesc').value,
+    tags: $('fTags').value.split(',').map(s=>s.trim()).filter(Boolean),
+    start_pages: $('fStartPages').value.split('\n').map(s=>s.trim()).filter(Boolean),
+    extensions: $('fExts').value.split('\n').map(s=>s.trim()).filter(Boolean),
+    proxy_id: $('fProxyId').value || null,
+    inline_proxy: $('fInlineProxy').value.trim() || null,
+    cookies_json: $('fCookies').value.trim() || null,
+    fingerprint: fp
+  };
+  if(id){
+    const existing = PROFILES.find(x=>x.id===id);
+    await api('/api/profiles/'+id, {method:'PUT', body:JSON.stringify({...existing, ...payload})});
+    toast('Profile updated');
+  } else {
+    await api('/api/profiles', {method:'POST', body:JSON.stringify(payload)});
+    toast('Profile created');
+  }
+  closeModal('profileModal');
+  loadProfiles();
+}
+
+async function startProf(id){
+  toast('Launching stealth browser...');
+  const r = await api(`/api/profiles/${id}/start`,{method:'POST',body:'{}'});
+  if(r.ok){ toast(`Started on CDP :${r.running.debug_port}`); loadProfiles(); }
+  else toast('Error: '+r.error);
+}
+async function stopProf(id){
+  await api(`/api/profiles/${id}/stop`,{method:'POST'});
+  toast('Browser stopped'); loadProfiles();
+}
+async function stopAll(){
+  const r = await api('/api/running/stop-all',{method:'POST'});
+  toast(`Stopped ${r.stopped||0} browsers`); loadProfiles();
+}
+async function cloneProf(id){
+  const r = await api(`/api/profiles/${id}/clone`,{method:'POST'});
+  if(r.ok){ toast('Cloned with fresh fingerprint'); loadProfiles(); }
+}
+async function delProf(id){
+  await api(`/api/profiles/${id}`,{method:'DELETE'});
+  toast('Moved to Trash'); loadProfiles(); loadHealth();
+}
+
+async function bulkDelete(){
+  await api('/api/profiles/bulk-action',{method:'POST',body:JSON.stringify({action:'delete',ids:[...SELECTED]})});
+  SELECTED.clear(); loadProfiles(); loadHealth();
+}
+async function bulkStop(){
+  await api('/api/profiles/bulk-action',{method:'POST',body:JSON.stringify({action:'stop',ids:[...SELECTED]})});
+  loadProfiles();
+}
+async function bulkTag(){
+  const tag = prompt('Tag to add to selected profiles:');
+  if(!tag) return;
+  await api('/api/profiles/bulk-action',{method:'POST',body:JSON.stringify({action:'tag',ids:[...SELECTED],tag})});
+  loadProfiles();
+}
+
+// === Stealth Audit & Cookie Robot ===
+async function auditProf(id){
+  toast('Running live stealth audit (takes ~2s)...');
+  const r = await api(`/api/profiles/${id}/stealth-audit`,{method:'POST'});
+  if(!r.ok){ toast('Audit failed: '+r.error); return; }
+  const rep = r.report;
+  $('imTitle').textContent = `Stealth Audit — ${rep.score_percent}% (${rep.passed_count}/${rep.total_count}) [${rep.browser_kind}]`;
+  $('imBody').innerHTML = rep.checks.map(c=>`
+    <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);gap:12px">
+      <div><b>${c.passed?'✅':'❌'} ${esc(c.name)}</b></div>
+      <div style="color:var(--muted);font-size:11px;text-align:right;word-break:break-all">${esc(c.value)}</div>
+    </div>`).join('');
+  $('infoModal').classList.add('open');
+}
+
+async function cookieRobot(id){
+  const raw = prompt('Cookie Robot URLs (comma separated):', 'https://www.wikipedia.org/, https://news.ycombinator.com/');
+  if(raw===null) return;
+  const urls = raw.split(',').map(s=>s.trim()).filter(Boolean);
+  toast('Cookie Robot warming profile...');
+  const r = await api(`/api/profiles/${id}/cookie-robot`,{method:'POST',body:JSON.stringify({urls,dwell_secs:2})});
+  if(r.ok){ toast(`Warmed ${r.result.urls_visited} sites, collected ${r.result.cookies_collected} cookies!`); loadProfiles(); }
+  else toast('Error: '+r.error);
+}
+
+// === Live Cloud Browser Viewer (CDP Screencast over WebSocket) ===
+async function startCloudProf(id, title){
+  toast('Starting Cloud Browser session...');
+  const r = await api(`/api/profiles/${id}/cloud-start`,{method:'POST',body:'{}'});
+  if(!r.ok){ toast('Cloud launch error: '+r.error); return; }
+  loadProfiles();
+  attachCloudViewer(id, title);
+}
+function attachCloudViewer(id, title){
+  STREAM_PROFILE_ID = id;
+  $('cmTitle').textContent = `Cloud Browser — ${title}`;
+  $('cmStatus').textContent = 'Connecting...';
+  $('cloudModal').classList.add('open');
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  if(STREAM_WS) STREAM_WS.close();
+  STREAM_WS = new WebSocket(`${proto}//${location.host}/api/profiles/${id}/stream`);
+  const canvas = $('streamCanvas'), ctx = canvas.getContext('2d');
+  const img = new Image();
+  img.onload = () => {
+    canvas.width = img.naturalWidth || 1366;
+    canvas.height = img.naturalHeight || 768;
+    ctx.drawImage(img, 0, 0);
+  };
+  STREAM_WS.onopen = () => { $('cmStatus').textContent = 'LIVE (Interactive CDP)'; canvas.focus(); };
+  STREAM_WS.onclose = () => { $('cmStatus').textContent = 'Disconnected'; };
+  STREAM_WS.onmessage = ev => {
+    const m = JSON.parse(ev.data);
+    if(m.type === 'frame'){
+      if(m.metadata) STREAM_META = m.metadata;
+      img.src = 'data:image/jpeg;base64,' + m.data;
+    } else if(m.type === 'url'){
+      $('streamUrl').value = m.url;
+    }
+  };
+}
+function closeCloudViewer(stop){
+  if(STREAM_WS){ STREAM_WS.close(); STREAM_WS=null; }
+  closeModal('cloudModal');
+  if(stop && STREAM_PROFILE_ID) stopProf(STREAM_PROFILE_ID);
+}
+function streamNav(){ if(STREAM_WS) STREAM_WS.send(JSON.stringify({type:'navigate',url:$('streamUrl').value})); }
+function streamReload(){ if(STREAM_WS) STREAM_WS.send(JSON.stringify({type:'reload'})); }
+(function wireCanvas(){
+  const c = $('streamCanvas');
+  const coords = e => {
+    const r = c.getBoundingClientRect();
+    const dw = STREAM_META.deviceWidth || c.width || 1366;
+    const dh = STREAM_META.deviceHeight || c.height || 768;
+    return { x: (e.clientX - r.left) * (dw / r.width), y: (e.clientY - r.top) * (dh / r.height) };
+  };
+  c.addEventListener('mousedown', e => { c.focus(); if(!STREAM_WS) return; const p=coords(e); STREAM_WS.send(JSON.stringify({type:'mouse',event:'mousePressed',x:p.x,y:p.y,button:e.button===2?'right':'left',clickCount:1})); });
+  c.addEventListener('mouseup', e => { if(!STREAM_WS) return; const p=coords(e); STREAM_WS.send(JSON.stringify({type:'mouse',event:'mouseReleased',x:p.x,y:p.y,button:e.button===2?'right':'left',clickCount:1})); });
+  c.addEventListener('wheel', e => { e.preventDefault(); if(!STREAM_WS) return; const p=coords(e); STREAM_WS.send(JSON.stringify({type:'mouse',event:'mouseWheel',x:p.x,y:p.y,deltaX:e.deltaX,deltaY:e.deltaY})); }, {passive:false});
+  c.addEventListener('keydown', e => {
+    if(!STREAM_WS) return;
+    if(e.key.length===1 && !e.ctrlKey && !e.metaKey){ STREAM_WS.send(JSON.stringify({type:'type_text',text:e.key})); }
+    else { STREAM_WS.send(JSON.stringify({type:'key',event:'keyDown',key:e.key,code:e.code})); STREAM_WS.send(JSON.stringify({type:'key',event:'keyUp',key:e.key,code:e.code})); }
+  });
+})();
+
+// === Cloud Sync & Sharing ===
+async function shareProf(id){
+  toast('Encrypting & uploading to Cloudflare R2...');
+  const r = await api('/api/cloud/shares',{method:'POST',body:JSON.stringify({profile_id:id,mode:'clone',expires_in_hours:72,max_uses:10})});
+  if(!r.ok){ toast('Share error: '+r.error); return; }
+  $('imTitle').textContent = 'Encrypted Profile Share Link Created!';
+  $('imBody').innerHTML = `
+    <p style="color:var(--muted)">Send this token or URL to any teammate running OctoFree to clone this profile (including cookies, storage, and fingerprint):</p>
+    <label>Share Token</label><input readonly value="${esc(r.token)}" onclick="this.select()" />
+    <label style="margin-top:10px">Share URL</label><input readonly value="${esc(r.share_url)}" onclick="this.select()" />
+    <p style="font-size:11px;color:var(--muted)">Expires: ${esc(r.expires_at)} · Archive attached: ${r.has_blob?'Yes (AES-256-GCM)':'Metadata only'}</p>`;
+  $('infoModal').classList.add('open');
+  loadProfiles();
+}
+function openImportShare(){ switchView('cloud'); $('shareImportInput').focus(); }
+async function doImportShare(){
+  const token = $('shareImportInput').value.trim();
+  if(!token) return;
+  toast('Downloading & decrypting shared profile...');
+  const r = await api('/api/cloud/shares/import',{method:'POST',body:JSON.stringify({token})});
+  if(r.ok){ toast('Imported '+r.profile.title); $('shareImportInput').value=''; switchView('profiles'); }
+  else toast('Import error: '+r.error);
+}
+async function createWorkspace(){
+  const r = await api('/api/cloud/workspace/create',{method:'POST',body:JSON.stringify({name:'OctoFree Cloud'})});
+  if(r.ok){ toast('Cloud workspace created & linked!'); await loadSettings(); loadHealth(); }
+  else toast('Error: '+r.error);
+}
+async function saveCloudSettings(){
+  const s = {...SETTINGS, cloud_url:$('clUrl').value.trim(), workspace_key:$('clKey').value.trim(), encryption_passphrase:$('clPass').value};
+  await api('/api/settings',{method:'PUT',body:JSON.stringify(s)});
+  SETTINGS = s; toast('Cloud settings saved'); loadHealth();
+}
+async function pullCloud(){
+  toast('Pulling encrypted profiles from Cloudflare R2...');
+  const r = await api('/api/cloud/pull',{method:'POST'});
+  if(r.ok){ toast(`Pulled ${r.pulled_profiles} profiles (${r.blobs_unpacked} archives unpacked)`); loadProfiles(); }
+  else toast('Pull error: '+r.error);
+}
+
+// === Proxies, Templates, Trash, Cloud Nodes, Settings ===
+async function loadProxies(){
+  const d = await api('/api/proxies');
+  PROXIES = d.proxies || [];
+  $('cnt-proxies').textContent = PROXIES.length;
+  $('proxiesBody').innerHTML = PROXIES.map(x=>`<tr>
+    <td><b>${esc(x.title)}</b></td>
+    <td><code>${esc(x.protocol)}://${esc(x.host)}:${x.port}</code></td>
+    <td>${x.last_ip ? `${esc(x.last_ip)} (${esc(x.country||'')})` : '<span style="color:var(--muted)">Unchecked</span>'}</td>
+    <td>${x.latency_ms ? x.latency_ms+'ms' : '—'}</td>
+    <td>
+      <button class="btn btn-sm btn-green" onclick="checkProxy('${x.id}')">Check</button>
+      <button class="btn btn-sm btn-red" onclick="delProxy('${x.id}')">✕</button>
+    </td>
+  </tr>`).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:20px">No saved proxies yet.</td></tr>';
+}
+async function addProxy(){
+  const body = {title:$('pxTitle').value,protocol:$('pxProto').value,host:$('pxHost').value.trim(),port:parseInt($('pxPort').value||'8080',10),username:$('pxUser').value||null,password:$('pxPass').value||null};
+  if(!body.host) return toast('Host required');
+  await api('/api/proxies',{method:'POST',body:JSON.stringify(body)});
+  toast('Proxy saved'); loadProxies();
+}
+async function checkProxy(id){
+  toast('Testing proxy egress...');
+  const r = await api('/api/proxies/check',{method:'POST',body:JSON.stringify({proxy_id:id})});
+  toast(r.ok ? `OK: ${r.result.ip} (${r.result.country}, ${r.result.latency_ms}ms)` : 'Failed: '+(r.result?.error||'error'));
+  loadProxies();
+}
+async function testDirectIp(){
+  toast('Checking direct IP...');
+  const r = await api('/api/proxies/check',{method:'POST',body:'{}'});
+  toast(r.ok ? `Direct IP: ${r.result.ip} (${r.result.city}, ${r.result.country} · ${r.result.timezone})` : 'Check failed');
+}
+async function delProxy(id){ await api('/api/proxies/'+id,{method:'DELETE'}); loadProxies(); }
+
+async function loadTemplates(){
+  const d = await api('/api/templates');
+  TEMPLATES = d.templates || [];
+  $('cnt-templates').textContent = TEMPLATES.length;
+  $('templatesBody').innerHTML = TEMPLATES.map(t=>`<tr>
+    <td><b>${esc(t.name)}</b></td><td>${esc(t.os)}</td><td>${(t.tags||[]).map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</td>
+    <td>
+      <button class="btn btn-sm btn-primary" onclick="spawnFromTemplate('${t.id}')">Create Profile</button>
+      <button class="btn btn-sm btn-red" onclick="delTemplate('${t.id}')">✕</button>
+    </td>
+  </tr>`).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:20px">No templates yet.</td></tr>';
+}
+async function addTemplate(){
+  const name = $('tplName').value.trim(); if(!name) return;
+  await api('/api/templates',{method:'POST',body:JSON.stringify({name,os:$('tplOs').value,tags:$('tplTags').value.split(',').map(s=>s.trim()).filter(Boolean)})});
+  $('tplName').value=''; toast('Template saved'); loadTemplates();
+}
+async function spawnFromTemplate(id){
+  const t = TEMPLATES.find(x=>x.id===id); if(!t) return;
+  await api('/api/profiles',{method:'POST',body:JSON.stringify({title:t.name+' #'+Math.floor(Math.random()*900+100),os:t.os,tags:t.tags})});
+  toast('Profile created from template'); switchView('profiles');
+}
+async function delTemplate(id){ await api('/api/templates/'+id,{method:'DELETE'}); loadTemplates(); }
+
+async function loadTrash(){
+  const d = await api('/api/profiles?trash=true');
+  const list = d.profiles || [];
+  $('cnt-trash').textContent = list.length;
+  $('trashBody').innerHTML = list.map(p=>`<tr>
+    <td><b>${esc(p.title)}</b> <small style="color:var(--muted)">${esc(p.id)}</small></td>
+    <td style="color:var(--muted)">${esc(p.deleted_at||'')}</td>
+    <td>
+      <button class="btn btn-sm btn-green" onclick="restoreProf('${p.id}')">Restore</button>
+      <button class="btn btn-sm btn-red" onclick="hardDelProf('${p.id}')">Delete Forever</button>
+    </td>
+  </tr>`).join('') || '<tr><td colspan="3" style="text-align:center;color:var(--muted);padding:20px">Trash is empty.</td></tr>';
+}
+async function restoreProf(id){ await api(`/api/profiles/${id}/restore`,{method:'POST'}); toast('Restored'); loadTrash(); loadHealth(); }
+async function hardDelProf(id){ await api(`/api/profiles/${id}?hard=true`,{method:'DELETE'}); toast('Permanently deleted'); loadTrash(); loadHealth(); }
+
+async function loadCloudNodes(){
+  const r = await api('/api/running');
+  const runs = r.running || [];
+  $('runningList').innerHTML = runs.length
+    ? runs.map(x=>`<div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+        <div><b>${esc(x.profile_id)}</b> · PID ${x.pid} · CDP <code>:${x.debug_port}</code> (${x.headless?'Cloud/Headless':'Local Window'})</div>
+        <div class="row"><button class="btn btn-sm btn-cyan" onclick="attachCloudViewer('${x.profile_id}','${x.profile_id}')">Open Live Viewer</button><button class="btn btn-sm btn-red" onclick="stopProf('${x.profile_id}')">Stop</button></div>
+      </div>`).join('')
+    : '<div style="color:var(--muted)">No browsers currently running.</div>';
+
+  const n = await api('/api/cloud/nodes');
+  const nodes = n.nodes || [];
+  $('cloudNodesList').innerHTML = nodes.length
+    ? nodes.map(x=>`<div style="padding:6px 0">🟢 <b>${esc(x.name)}</b> (${esc(x.region)}) — ${esc(x.public_url)} · ${x.active_sessions}/${x.max_concurrent} sessions</div>`).join('')
+    : 'No remote cloud nodes registered yet. Deploy <code>Dockerfile.cloud-node</code> to Railway/Fly/VPS or run <code>octofree cloud-node</code>.';
+}
+
+async function loadSettings(){
+  const d = await api('/api/settings');
+  SETTINGS = d.settings || {};
+  $('clUrl').value = SETTINGS.cloud_url || '';
+  $('clKey').value = SETTINGS.workspace_key || '';
+  $('clPass').value = SETTINGS.encryption_passphrase || '';
+  $('setBin').value = SETTINGS.browser_binary || '';
+  $('setStartUrl').value = SETTINGS.default_start_url || '';
+  $('setAutoSync').checked = !!SETTINGS.auto_sync_on_close;
+}
+async function saveGeneralSettings(){
+  const s = {...SETTINGS, browser_binary:$('setBin').value.trim()||null, default_start_url:$('setStartUrl').value.trim(), auto_sync_on_close:$('setAutoSync').checked};
+  await api('/api/settings',{method:'PUT',body:JSON.stringify(s)});
+  SETTINGS = s; toast('Settings saved'); loadHealth();
+}
+
+init();
+</script>
+</body>
+</html>
