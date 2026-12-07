@@ -5,6 +5,7 @@ mod cookie_robot;
 mod db;
 mod fingerprint;
 mod launcher;
+mod plugins;
 mod proxy_bridge;
 mod stealth_audit;
 mod sync;

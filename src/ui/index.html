@@ -110,6 +110,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
     <div class="nav-item" onclick="switchView('templates',this)"><span>Templates</span><span class="pill" id="cnt-templates">0</span></div>
     <div class="nav-item" onclick="switchView('cloud',this)"><span>Cloud Sync &amp; Share</span><span class="pill" id="cnt-cloud">R2</span></div>
     <div class="nav-item" onclick="switchView('cloudnodes',this)"><span>Cloud Browsers</span><span class="pill" id="cnt-running">0</span></div>
+    <div class="nav-item" onclick="switchView('plugins',this)"><span>Plugins</span><span class="pill" id="cnt-plugins">HW</span></div>
     <div class="nav-item" onclick="switchView('trash',this)"><span>Trash</span><span class="pill" id="cnt-trash">0</span></div>
     <div class="nav-item" onclick="switchView('settings',this)"><span>Settings &amp; API</span></div>
   </nav>
@@ -229,6 +230,34 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
       </div>
     </div>
 
+    <!-- PLUGINS VIEW -->
+    <div id="view-plugins" class="view" style="display:none">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px">
+          <h2 style="margin:0">⚡ Hellworld.io Proxy Provider Plugin</h2>
+          <span class="status" id="hwBadge">Not Connected</span>
+        </div>
+        <p style="color:var(--muted);margin-top:0">Connect your <b>hellworld.io</b> account to auto-sync all active plan credentials &amp; GB balances. Generate proxies directly inside <b>New / Edit Profile → Proxy</b> across all 28 Hellworld providers.</p>
+        <div class="grid3">
+          <div><label>Hellworld.io Email</label><input id="hwEmail" placeholder="you@email.com" /></div>
+          <div><label>Hellworld.io Password</label><input id="hwPass" type="password" placeholder="••••••••" /></div>
+          <div style="display:flex;align-items:flex-end;gap:8px">
+            <button class="btn btn-primary" onclick="connectHellworld('hwEmail','hwPass')">Connect &amp; Sync Plans</button>
+          </div>
+        </div>
+        <div id="hwPlansBox" style="margin-top:14px"></div>
+      </div>
+      <div class="card">
+        <h2>Manual Provider Credentials Override (Optional)</h2>
+        <div class="grid3">
+          <div><label>Provider</label><select id="hwManProv"></select></div>
+          <div><label>Proxy Username</label><input id="hwManUser" placeholder="flowNo / username" /></div>
+          <div><label>Proxy Password</label><input id="hwManPass" type="password" placeholder="flowPwd / password" /></div>
+        </div>
+        <div style="margin-top:10px"><button class="btn" onclick="hwSaveManualCred()">Save Provider Credentials</button></div>
+      </div>
+    </div>
+
     <!-- TRASH VIEW -->
     <div id="view-trash" class="view" style="display:none">
       <table>
@@ -317,7 +346,50 @@ POST /api/cloud/shares            Create E2E encrypted share link (Cloudflare R2
       <div id="t-px" class="tab-pane">
         <div class="grid2">
           <div><label>Saved Proxy</label><select id="fProxyId"><option value="">Direct (No Proxy)</option></select></div>
-          <div><label>Or Inline Proxy URL</label><input id="fInlineProxy" placeholder="http://user:pass@host:port or socks5://..." /></div>
+          <div>
+            <label>Or Inline Proxy URL</label>
+            <div class="row">
+              <input id="fInlineProxy" placeholder="http://user:pass@host:port or socks5://..." />
+              <button class="btn btn-sm btn-green" type="button" onclick="testProfileInlineProxy()" title="Check egress IP &amp; auto-fill Timezone">Test</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px;margin-bottom:0;background:#0e1420;border-color:#263859">
+          <div class="row" style="justify-content:space-between;margin-bottom:8px">
+            <b style="color:#60a5fa;font-size:13px">⚡ Hellworld.io Proxy Generator (Plugin)</b>
+            <span class="pill" id="pmHwStatus">Checking...</span>
+          </div>
+
+          <div id="pmHwConnectBox" style="display:none;margin-bottom:10px;padding:10px;background:var(--bg);border:1px solid var(--border);border-radius:8px">
+            <div style="font-size:11px;color:var(--muted);margin-bottom:6px">Connect your <b>hellworld.io</b> account once to pull all active proxy plans automatically:</div>
+            <div class="grid3">
+              <input id="pmHwEmail" placeholder="hellworld.io email" />
+              <input id="pmHwPass" type="password" placeholder="password" />
+              <button class="btn btn-primary btn-sm" type="button" onclick="connectHellworld('pmHwEmail','pmHwPass')">Connect &amp; Sync</button>
+            </div>
+          </div>
+
+          <div class="grid3">
+            <div><label>Provider (28 Hellworld pools)</label><select id="hwProv"></select></div>
+            <div><label>Protocol</label><select id="hwProto"><option value="http">HTTP</option><option value="socks5">SOCKS5</option></select></div>
+            <div><label>Session</label><select id="hwSess"><option value="sticky">Sticky</option><option value="rotating">Rotating</option></select></div>
+            <div><label>Target Mode</label><select id="hwMode"><option value="country">Country</option><option value="city">City / State</option><option value="zip">ZIP (US)</option><option value="asn">ASN</option><option value="default">Random / Default</option></select></div>
+            <div><label>Country (ISO2)</label><input id="hwCountry" value="US" placeholder="US, GB, DE, CA..." /></div>
+            <div><label>Lifetime</label><select id="hwLife"><option value="1m">1m</option><option value="10m">10m</option><option value="30m" selected>30m</option><option value="1h">1h</option><option value="6h">6h</option><option value="24h">24h</option></select></div>
+            <div><label>State (optional)</label><input id="hwState" placeholder="NY or California" /></div>
+            <div><label>City (optional)</label><input id="hwCity" placeholder="New York" /></div>
+            <div><label>Region / ZIP / ASN</label><div class="row"><select id="hwRegion" style="width:90px"><option value="default">Auto</option><option value="eu">EU</option><option value="asia">Asia</option></select><input id="hwExtra" placeholder="ZIP or ASN" /></div></div>
+          </div>
+
+          <div class="row" style="justify-content:space-between;margin-top:10px;flex-wrap:wrap">
+            <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer"><input type="checkbox" id="hwSaveLib" style="width:auto" /> Also save to Proxy Library</label>
+            <div class="row">
+              <button class="btn btn-primary btn-sm" type="button" onclick="hwGenerateForProfile(false)">⚡ Generate &amp; Fill Proxy</button>
+              <button class="btn btn-green btn-sm" type="button" onclick="hwGenerateForProfile(true)">⚡ Generate + Test &amp; Sync TZ</button>
+            </div>
+          </div>
+          <div id="hwGenPreview" style="margin-top:8px;font-size:11px;color:#34d399;word-break:break-all"></div>
         </div>
       </div>
 
@@ -392,10 +464,11 @@ function switchView(name, el){
   if(name==='trash') loadTrash();
   if(name==='cloud' || name==='settings') loadSettings();
   if(name==='cloudnodes') loadCloudNodes();
+  if(name==='plugins') loadHellworld();
 }
 
 async function init(){
-  await Promise.all([loadHealth(), loadProxies(), loadProfiles(), loadTemplates(), loadSettings()]);
+  await Promise.all([loadHealth(), loadProxies(), loadProfiles(), loadTemplates(), loadSettings(), loadHellworld()]);
   setInterval(loadHealth, 5000);
 }
 
@@ -843,6 +916,145 @@ async function saveGeneralSettings(){
   const s = {...SETTINGS, browser_binary:$('setBin').value.trim()||null, default_start_url:$('setStartUrl').value.trim(), auto_sync_on_close:$('setAutoSync').checked};
   await api('/api/settings',{method:'PUT',body:JSON.stringify(s)});
   SETTINGS = s; toast('Settings saved'); loadHealth();
+}
+
+// === Hellworld.io Proxy Provider Plugin ===
+let HW_STATE = { connected: false, providers: [], creds: {}, usage: {} };
+
+async function loadHellworld(){
+  const d = await api('/api/plugins/hellworld/state');
+  if(!d.ok) return;
+  HW_STATE = d;
+  const activeCount = Object.keys(d.creds || {}).length;
+  $('cnt-plugins').textContent = d.connected ? `${activeCount} HW` : 'HW';
+  if($('hwEmail') && d.email) $('hwEmail').value = d.email;
+  if($('hwBadge')){
+    $('hwBadge').textContent = d.connected ? `Connected (${activeCount} active plans)` : 'Not Connected';
+    $('hwBadge').className = 'status ' + (d.connected ? 'st-Ready' : 'st-Warming');
+  }
+  if($('pmHwStatus')){
+    $('pmHwStatus').textContent = d.connected ? `Connected · ${activeCount} plans` : 'Not Connected';
+  }
+  if($('pmHwConnectBox')){
+    $('pmHwConnectBox').style.display = d.connected ? 'none' : 'block';
+  }
+  renderHwProviderSelects();
+  renderHwPlansTable();
+}
+
+function renderHwProviderSelects(){
+  const creds = HW_STATE.creds || {};
+  const usage = HW_STATE.usage || {};
+  const provs = HW_STATE.providers || [];
+  const active = provs.filter(p => creds[p.id]);
+  const others = provs.filter(p => !creds[p.id]);
+
+  const optHtml = (p) => {
+    const u = usage[p.id];
+    const bal = u && u.limit_gb > 0 ? ` — ${(u.limit_gb - u.used_gb).toFixed(2)}/${u.limit_gb} GB` : '';
+    const mark = creds[p.id] ? '★ ' : '';
+    return `<option value="${esc(p.id)}">${mark}${esc(p.label)} (${esc(p.group)})${bal}</option>`;
+  };
+
+  let html = '';
+  if(active.length){
+    html += `<optgroup label="★ Your Active Hellworld Plans (${active.length})">${active.map(optHtml).join('')}</optgroup>`;
+  }
+  html += `<optgroup label="All Hellworld Providers (${others.length})">${others.map(optHtml).join('')}</optgroup>`;
+
+  if($('hwProv')) $('hwProv').innerHTML = html;
+  if($('hwManProv')) $('hwManProv').innerHTML = provs.map(p=>`<option value="${esc(p.id)}">${esc(p.label)} (${esc(p.id)})</option>`).join('');
+}
+
+function renderHwPlansTable(){
+  const box = $('hwPlansBox');
+  if(!box) return;
+  const creds = HW_STATE.creds || {};
+  const usage = HW_STATE.usage || {};
+  const ids = Object.keys(creds);
+  if(!ids.length){
+    box.innerHTML = '<div style="color:var(--muted);font-size:12px">No synced plans yet. Enter your hellworld.io login above to sync automatically.</div>';
+    return;
+  }
+  box.innerHTML = `<table><thead><tr><th>Provider</th><th>Username</th><th>Usage / Limit</th><th>Expires</th></tr></thead><tbody>` +
+    ids.map(id => {
+      const c = creds[id];
+      const u = usage[id] || {};
+      const rem = u.limit_gb ? `${u.used_gb || 0} / ${u.limit_gb} GB` : '—';
+      return `<tr><td><b>${esc(id)}</b></td><td><code>${esc(c.user)}</code></td><td>${esc(rem)}</td><td style="color:var(--muted)">${esc(u.end_time || '—')}</td></tr>`;
+    }).join('') + `</tbody></table>`;
+}
+
+async function connectHellworld(emailId, passId){
+  const email = $(emailId).value.trim();
+  const password = $(passId).value;
+  if(!email || !password) return toast('Enter Hellworld.io email and password');
+  toast('Connecting to hellworld.io & syncing plans...');
+  const r = await api('/api/plugins/hellworld/connect', {method:'POST', body:JSON.stringify({email, password})});
+  if(r.ok){
+    toast(`Synced ${r.mapped_plans} active Hellworld plans!`);
+    $(passId).value = '';
+    await loadHellworld();
+  } else {
+    toast('Hellworld connect error: ' + (r.error || 'failed'));
+  }
+}
+
+async function hwSaveManualCred(){
+  const provider = $('hwManProv').value;
+  const user = $('hwManUser').value.trim();
+  const pass = $('hwManPass').value;
+  const r = await api('/api/plugins/hellworld/creds', {method:'POST', body:JSON.stringify({provider, user, pass})});
+  if(r.ok){ toast('Saved credentials for ' + provider); $('hwManPass').value=''; await loadHellworld(); }
+  else toast('Error: ' + r.error);
+}
+
+async function hwGenerateForProfile(andTest){
+  const mode = $('hwMode').value;
+  const extra = $('hwExtra').value.trim();
+  const body = {
+    provider: $('hwProv').value,
+    protocol: $('hwProto').value,
+    session_type: $('hwSess').value,
+    lifetime: $('hwLife').value,
+    target_mode: mode,
+    country: $('hwCountry').value.trim(),
+    state: $('hwState').value.trim(),
+    city: $('hwCity').value.trim(),
+    zip: mode === 'zip' ? extra : '',
+    asn: mode === 'asn' ? extra : '',
+    server_region: $('hwRegion').value,
+    count: 1,
+    save_to_library: $('hwSaveLib').checked
+  };
+  const r = await api('/api/plugins/hellworld/generate', {method:'POST', body:JSON.stringify(body)});
+  if(!r.ok){ toast('Generate error: ' + r.error); return; }
+  const px = r.proxies[0];
+  $('fInlineProxy').value = px.url;
+  $('fProxyId').value = '';
+  $('hwGenPreview').textContent = `✓ Generated [${px.provider}] ${px.protocol}://${px.host}:${px.port} (session: ${px.session_id || 'rotating'})`;
+  if(r.saved_proxy_ids && r.saved_proxy_ids.length){
+    await loadProxies();
+    const sel = $('fProxyId');
+    sel.innerHTML = '<option value="">Direct (No Proxy)</option>' + PROXIES.map(x=>`<option value="${x.id}">${esc(x.title)} (${x.protocol}://${x.host}:${x.port})</option>`).join('');
+    sel.value = r.saved_proxy_ids[0];
+  }
+  toast('Hellworld proxy filled into profile!');
+  if(andTest) await testProfileInlineProxy();
+}
+
+async function testProfileInlineProxy(){
+  const url = $('fInlineProxy').value.trim();
+  if(!url) return toast('Enter or generate a proxy URL first');
+  toast('Testing proxy egress & GeoIP...');
+  const r = await api('/api/proxies/check', {method:'POST', body:JSON.stringify({proxy_url: url})});
+  if(r.ok && r.result){
+    if(r.result.timezone) $('fTz').value = r.result.timezone;
+    $('hwGenPreview').textContent = `✓ LIVE EGRESS: ${r.result.ip} (${r.result.city || ''}, ${r.result.country || ''} · TZ: ${r.result.timezone || ''} · ${r.result.latency_ms}ms) — Timezone synced!`;
+    toast(`Live IP: ${r.result.ip} (${r.result.country}) · TZ synced`);
+  } else {
+    toast('Proxy test failed: ' + (r.result?.error || 'unreachable'));
+  }
 }
 
 init();

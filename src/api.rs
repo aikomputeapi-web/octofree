@@ -4,6 +4,7 @@ use crate::cookie_robot::run_cookie_robot;
 use crate::db::{Database, Profile, ProfileTemplate, ProxyConfig};
 use crate::fingerprint::FingerprintConfig;
 use crate::launcher::BrowserManager;
+use crate::plugins::{hellworld, PluginInfo};
 use crate::proxy_bridge::check_proxy;
 use crate::stealth_audit::run_stealth_audit;
 use crate::sync::{
@@ -72,6 +73,12 @@ pub fn build_router(state: AppState) -> Router {
         // Templates
         .route("/api/templates", get(list_templates).post(create_template))
         .route("/api/templates/:id", delete(delete_template))
+        // Proxy Provider Plugins (Hellworld.io + extensible registry)
+        .route("/api/plugins/proxy", get(list_proxy_plugins))
+        .route("/api/plugins/hellworld/state", get(hw_state))
+        .route("/api/plugins/hellworld/connect", post(hw_connect))
+        .route("/api/plugins/hellworld/creds", post(hw_set_creds))
+        .route("/api/plugins/hellworld/generate", post(hw_generate))
         .layer(CorsLayer::permissive())
         .with_state(state)
 }
@@ -822,4 +829,188 @@ async fn create_template(
 async fn delete_template(State(st): State<AppState>, Path(id): Path<String>) -> impl IntoResponse {
     let ok = st.db.delete_template(&id).unwrap_or(false);
     Json(serde_json::json!({ "ok": ok }))
+}
+
+
+// === Proxy Provider Plugins (Hellworld.io) ===
+
+async fn list_proxy_plugins(State(st): State<AppState>) -> impl IntoResponse {
+    let hw = hellworld::load_store(&st.paths.root);
+    let plugins = vec![PluginInfo {
+        id: "hellworld".into(),
+        name: "Hellworld.io Proxy Generator".into(),
+        version: "1.0.0".into(),
+        description: "Connect your hellworld.io account, sync all active plan credentials & GB balances, and generate 28-provider proxies directly inside New/Edit Profile.".into(),
+        connected: !hw.creds.is_empty(),
+        provider_count: hellworld::all_providers().len(),
+        synced_plans: hw.creds.len(),
+    }];
+    Json(serde_json::json!({ "ok": true, "plugins": plugins }))
+}
+
+async fn hw_state(State(st): State<AppState>) -> impl IntoResponse {
+    let store = hellworld::load_store(&st.paths.root);
+    let masked_creds: std::collections::HashMap<String, serde_json::Value> = store
+        .creds
+        .iter()
+        .map(|(k, v)| {
+            (
+                k.clone(),
+                serde_json::json!({
+                    "user": v.user,
+                    "has_pass": !v.pass.is_empty(),
+                    "extra_count": v.extra.len()
+                }),
+            )
+        })
+        .collect();
+    Json(serde_json::json!({
+        "ok": true,
+        "connected": !store.creds.is_empty(),
+        "email": store.email,
+        "last_synced_at": store.last_synced_at,
+        "creds": masked_creds,
+        "usage": store.usage,
+        "providers": hellworld::all_providers()
+    }))
+}
+
+#[derive(Deserialize)]
+struct HwConnectReq {
+    #[serde(default)]
+    email: String,
+    #[serde(default)]
+    password: String,
+    #[serde(default)]
+    token: Option<String>,
+}
+
+async fn hw_connect(
+    State(st): State<AppState>,
+    Json(req): Json<HwConnectReq>,
+) -> impl IntoResponse {
+    match hellworld::connect_and_sync(&st.paths.root, &req.email, &req.password, req.token.as_deref()).await {
+        Ok((store, mapped, skipped)) => (
+            StatusCode::OK,
+            Json(serde_json::json!({
+                "ok": true,
+                "email": store.email,
+                "mapped_plans": mapped,
+                "skipped_templates": skipped,
+                "active_providers": store.creds.keys().collect::<Vec<_>>(),
+                "usage": store.usage,
+                "last_synced_at": store.last_synced_at
+            })),
+        ),
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "ok": false, "error": e.to_string() })),
+        ),
+    }
+}
+
+#[derive(Deserialize)]
+struct HwCredsReq {
+    provider: String,
+    user: String,
+    pass: String,
+}
+
+async fn hw_set_creds(
+    State(st): State<AppState>,
+    Json(req): Json<HwCredsReq>,
+) -> impl IntoResponse {
+    let mut store = hellworld::load_store(&st.paths.root);
+    if req.user.trim().is_empty() && req.pass.trim().is_empty() {
+        store.creds.remove(&req.provider);
+    } else {
+        store.creds.insert(
+            req.provider.clone(),
+            hellworld::HwCredEntry {
+                user: req.user.trim().to_string(),
+                pass: req.pass,
+                extra: vec![],
+            },
+        );
+    }
+    match hellworld::save_store(&st.paths.root, &store) {
+        Ok(_) => (StatusCode::OK, Json(serde_json::json!({ "ok": true, "provider": req.provider }))),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "ok": false, "error": e.to_string() })),
+        ),
+    }
+}
+
+#[derive(Deserialize)]
+struct HwGenerateApiReq {
+    #[serde(flatten)]
+    gen: hellworld::GenerateProxyReq,
+    #[serde(default)]
+    save_to_library: bool,
+    #[serde(default)]
+    title_prefix: Option<String>,
+}
+
+async fn hw_generate(
+    State(st): State<AppState>,
+    Json(req): Json<HwGenerateApiReq>,
+) -> impl IntoResponse {
+    match hellworld::generate_proxies(&st.paths.root, &req.gen) {
+        Ok(list) => {
+            let mut saved_ids = Vec::new();
+            if req.save_to_library {
+                for (idx, item) in list.iter().enumerate() {
+                    let prefix = req
+                        .title_prefix
+                        .clone()
+                        .unwrap_or_else(|| format!("HW {}", item.provider));
+                    let pr = ProxyConfig {
+                        id: format!("prx_{}", &Uuid::new_v4().simple().to_string()[..10]),
+                        title: if list.len() > 1 {
+                            format!("{} #{}", prefix, idx + 1)
+                        } else {
+                            prefix
+                        },
+                        protocol: item.protocol.clone(),
+                        host: item.host.clone(),
+                        port: item.port,
+                        username: Some(item.username.clone()),
+                        password: Some(item.password.clone()),
+                        change_ip_url: None,
+                        last_ip: None,
+                        country: if req.gen.country.trim().is_empty() {
+                            None
+                        } else {
+                            Some(req.gen.country.trim().to_uppercase())
+                        },
+                        city: if req.gen.city.trim().is_empty() {
+                            None
+                        } else {
+                            Some(req.gen.city.trim().to_string())
+                        },
+                        timezone: None,
+                        latency_ms: None,
+                        created_at: Utc::now().to_rfc3339(),
+                    };
+                    if st.db.upsert_proxy(&pr).is_ok() {
+                        saved_ids.push(pr.id);
+                    }
+                }
+            }
+            (
+                StatusCode::OK,
+                Json(serde_json::json!({
+                    "ok": true,
+                    "count": list.len(),
+                    "proxies": list,
+                    "saved_proxy_ids": saved_ids
+                })),
+            )
+        }
+        Err(e) => (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "ok": false, "error": e.to_string() })),
+        ),
+    }
 }
