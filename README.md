@@ -52,10 +52,28 @@ cd cloudflare && npx wrangler deploy
 ```
 All profile data dirs (skipping disposable caches) are compressed and encrypted locally with **AES-256-GCM** before upload.
 
+## Optional Plugins
+
+OctoFree includes an extensible, opt-in **Proxy Provider Plugin** system. Plugins are **disabled by default** on fresh installs so the UI stays clean unless you enable them.
+
+### Hellworld.io Proxy Generator Plugin (Optional)
+Connect your **hellworld.io** account and generate proxy strings directly inside **New / Edit Profile → Proxy** without leaving OctoFree:
+- Supports all **28 Hellworld.io providers** (Residential, Mobile, Unlimited, Datacenter, ISP, and F-Series) with exact user/password targeting grammars, sticky/rotating sessions, HTTP/SOCKS5, country/state/city/ZIP/ASN targeting, and EU/Asia gateway pools.
+- One-click **Generate & Fill Proxy** and **Generate + Test & Sync TZ** (checks live proxy egress and auto-fills the profile's timezone).
+- **How to enable:** Open OctoFree → **Plugins** in the sidebar → click **Enable Plugin** on **Hellworld.io Proxy Generator**, then connect your account or add per-provider credentials. All credentials stay strictly local in `~/.octofree/plugins/hellworld.json`.
+- **Compile without it (optional):** To build a minimal binary with zero Hellworld plugin code included:
+  ```bash
+  cargo build --release --no-default-features
+  ```
+
 ## Build from Source
 
 ```bash
+# Default build (includes optional Hellworld.io plugin, off by default until enabled in UI)
 cargo build --release
+
+# Core-only build (excludes optional Hellworld.io plugin completely)
+cargo build --release --no-default-features
 ```
 
 ## License

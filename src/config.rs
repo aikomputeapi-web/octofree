@@ -13,6 +13,8 @@ pub struct AppSettings {
     pub encryption_passphrase: String,
     pub auto_sync_on_close: bool,
     pub default_start_url: String,
+    #[serde(default)]
+    pub enabled_plugins: Vec<String>,
 }
 
 impl Default for AppSettings {
@@ -28,6 +30,7 @@ impl Default for AppSettings {
                 .unwrap_or_else(|_| "octofree-local-default-key-change-me".to_string()),
             auto_sync_on_close: false,
             default_start_url: "https://browserleaks.com/javascript".to_string(),
+            enabled_plugins: Vec::new(),
         }
     }
 }

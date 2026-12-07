@@ -4,7 +4,9 @@ use crate::cookie_robot::run_cookie_robot;
 use crate::db::{Database, Profile, ProfileTemplate, ProxyConfig};
 use crate::fingerprint::FingerprintConfig;
 use crate::launcher::BrowserManager;
-use crate::plugins::{hellworld, PluginInfo};
+#[cfg(feature = "plugin-hellworld")]
+use crate::plugins::hellworld;
+use crate::plugins::PluginInfo;
 use crate::proxy_bridge::check_proxy;
 use crate::stealth_audit::run_stealth_audit;
 use crate::sync::{
@@ -32,7 +34,7 @@ pub struct AppState {
 }
 
 pub fn build_router(state: AppState) -> Router {
-    Router::new()
+    let router = Router::new()
         // Embedded Octo-style SPA Web UI
         .route("/", get(|| async { Html(UI_HTML) }))
         // System & Settings
@@ -73,12 +75,18 @@ pub fn build_router(state: AppState) -> Router {
         // Templates
         .route("/api/templates", get(list_templates).post(create_template))
         .route("/api/templates/:id", delete(delete_template))
-        // Proxy Provider Plugins (Hellworld.io + extensible registry)
+        // Optional Proxy Provider Plugins (runtime toggle + compile-time feature flag)
         .route("/api/plugins/proxy", get(list_proxy_plugins))
+        .route("/api/plugins/toggle", post(toggle_plugin));
+
+    #[cfg(feature = "plugin-hellworld")]
+    let router = router
         .route("/api/plugins/hellworld/state", get(hw_state))
         .route("/api/plugins/hellworld/connect", post(hw_connect))
         .route("/api/plugins/hellworld/creds", post(hw_set_creds))
-        .route("/api/plugins/hellworld/generate", post(hw_generate))
+        .route("/api/plugins/hellworld/generate", post(hw_generate));
+
+    router
         .layer(CorsLayer::permissive())
         .with_state(state)
 }
@@ -832,23 +840,73 @@ async fn delete_template(State(st): State<AppState>, Path(id): Path<String>) -> 
 }
 
 
-// === Proxy Provider Plugins (Hellworld.io) ===
+// === Optional Proxy Provider Plugins ===
 
 async fn list_proxy_plugins(State(st): State<AppState>) -> impl IntoResponse {
-    let hw = hellworld::load_store(&st.paths.root);
-    let plugins = vec![PluginInfo {
-        id: "hellworld".into(),
-        name: "Hellworld.io Proxy Generator".into(),
-        version: "1.0.0".into(),
-        description: "Connect your hellworld.io account, sync all active plan credentials & GB balances, and generate 28-provider proxies directly inside New/Edit Profile.".into(),
-        connected: !hw.creds.is_empty(),
-        provider_count: hellworld::all_providers().len(),
-        synced_plans: hw.creds.len(),
-    }];
+    let settings = st.settings.read().unwrap().clone();
+    #[allow(unused_mut)]
+    let mut plugins: Vec<PluginInfo> = Vec::new();
+
+    #[cfg(feature = "plugin-hellworld")]
+    {
+        let hw = hellworld::load_store(&st.paths.root);
+        let enabled = settings.enabled_plugins.iter().any(|p| p == "hellworld");
+        plugins.push(PluginInfo {
+            id: "hellworld".into(),
+            name: "Hellworld.io Proxy Generator".into(),
+            version: "1.0.0".into(),
+            description: "Optional plugin: connect your hellworld.io account, sync active plan credentials & GB balances, and generate 28-provider proxies directly inside New/Edit Profile → Proxy.".into(),
+            optional: true,
+            enabled,
+            connected: !hw.creds.is_empty(),
+            provider_count: hellworld::all_providers().len(),
+            synced_plans: hw.creds.len(),
+        });
+    }
+
     Json(serde_json::json!({ "ok": true, "plugins": plugins }))
 }
 
+#[derive(Deserialize)]
+struct TogglePluginReq {
+    id: String,
+    enabled: bool,
+}
+
+async fn toggle_plugin(
+    State(st): State<AppState>,
+    Json(req): Json<TogglePluginReq>,
+) -> impl IntoResponse {
+    let mut settings = st.settings.read().unwrap().clone();
+    if req.enabled {
+        if !settings.enabled_plugins.iter().any(|p| p == &req.id) {
+            settings.enabled_plugins.push(req.id.clone());
+        }
+    } else {
+        settings.enabled_plugins.retain(|p| p != &req.id);
+    }
+    if let Err(e) = st.paths.save_settings(&settings) {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "ok": false, "error": e.to_string() })),
+        );
+    }
+    *st.settings.write().unwrap() = settings.clone();
+    (
+        StatusCode::OK,
+        Json(serde_json::json!({
+            "ok": true,
+            "id": req.id,
+            "enabled": req.enabled,
+            "enabled_plugins": settings.enabled_plugins
+        })),
+    )
+}
+
+#[cfg(feature = "plugin-hellworld")]
 async fn hw_state(State(st): State<AppState>) -> impl IntoResponse {
+    let settings = st.settings.read().unwrap().clone();
+    let enabled = settings.enabled_plugins.iter().any(|p| p == "hellworld");
     let store = hellworld::load_store(&st.paths.root);
     let masked_creds: std::collections::HashMap<String, serde_json::Value> = store
         .creds
@@ -866,6 +924,7 @@ async fn hw_state(State(st): State<AppState>) -> impl IntoResponse {
         .collect();
     Json(serde_json::json!({
         "ok": true,
+        "enabled": enabled,
         "connected": !store.creds.is_empty(),
         "email": store.email,
         "last_synced_at": store.last_synced_at,
@@ -875,6 +934,7 @@ async fn hw_state(State(st): State<AppState>) -> impl IntoResponse {
     }))
 }
 
+#[cfg(feature = "plugin-hellworld")]
 #[derive(Deserialize)]
 struct HwConnectReq {
     #[serde(default)]
@@ -885,6 +945,7 @@ struct HwConnectReq {
     token: Option<String>,
 }
 
+#[cfg(feature = "plugin-hellworld")]
 async fn hw_connect(
     State(st): State<AppState>,
     Json(req): Json<HwConnectReq>,
@@ -909,6 +970,7 @@ async fn hw_connect(
     }
 }
 
+#[cfg(feature = "plugin-hellworld")]
 #[derive(Deserialize)]
 struct HwCredsReq {
     provider: String,
@@ -916,6 +978,7 @@ struct HwCredsReq {
     pass: String,
 }
 
+#[cfg(feature = "plugin-hellworld")]
 async fn hw_set_creds(
     State(st): State<AppState>,
     Json(req): Json<HwCredsReq>,
@@ -942,6 +1005,7 @@ async fn hw_set_creds(
     }
 }
 
+#[cfg(feature = "plugin-hellworld")]
 #[derive(Deserialize)]
 struct HwGenerateApiReq {
     #[serde(flatten)]
@@ -952,6 +1016,7 @@ struct HwGenerateApiReq {
     title_prefix: Option<String>,
 }
 
+#[cfg(feature = "plugin-hellworld")]
 async fn hw_generate(
     State(st): State<AppState>,
     Json(req): Json<HwGenerateApiReq>,

@@ -232,22 +232,30 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 
     <!-- PLUGINS VIEW -->
     <div id="view-plugins" class="view" style="display:none">
-      <div class="card">
-        <div class="row" style="justify-content:space-between;margin-bottom:8px">
-          <h2 style="margin:0">⚡ Hellworld.io Proxy Provider Plugin</h2>
-          <span class="status" id="hwBadge">Not Connected</span>
-        </div>
-        <p style="color:var(--muted);margin-top:0">Connect your <b>hellworld.io</b> account to auto-sync all active plan credentials &amp; GB balances. Generate proxies directly inside <b>New / Edit Profile → Proxy</b> across all 28 Hellworld providers.</p>
-        <div class="grid3">
-          <div><label>Hellworld.io Email</label><input id="hwEmail" placeholder="you@email.com" /></div>
-          <div><label>Hellworld.io Password</label><input id="hwPass" type="password" placeholder="••••••••" /></div>
-          <div style="display:flex;align-items:flex-end;gap:8px">
-            <button class="btn btn-primary" onclick="connectHellworld('hwEmail','hwPass')">Connect &amp; Sync Plans</button>
+      <div class="card" id="hwPluginCard">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px;flex-wrap:wrap">
+          <div class="row">
+            <h2 style="margin:0">⚡ Hellworld.io Proxy Provider Plugin</h2>
+            <span class="tag">Optional</span>
+          </div>
+          <div class="row">
+            <span class="status" id="hwBadge">Disabled</span>
+            <button class="btn btn-sm btn-primary" id="hwToggleBtn" onclick="toggleHwPlugin()">Enable Plugin</button>
           </div>
         </div>
-        <div id="hwPlansBox" style="margin-top:14px"></div>
+        <p style="color:var(--muted);margin-top:0">Optional proxy provider plugin. When enabled, connect your <b>hellworld.io</b> account to auto-sync active plan credentials &amp; GB balances and generate proxies across all 28 providers directly inside <b>New / Edit Profile → Proxy</b>.</p>
+        <div id="hwConfigWrap" style="display:none">
+          <div class="grid3">
+            <div><label>Hellworld.io Email</label><input id="hwEmail" placeholder="you@email.com" /></div>
+            <div><label>Hellworld.io Password</label><input id="hwPass" type="password" placeholder="••••••••" /></div>
+            <div style="display:flex;align-items:flex-end;gap:8px">
+              <button class="btn btn-primary" onclick="connectHellworld('hwEmail','hwPass')">Connect &amp; Sync Plans</button>
+            </div>
+          </div>
+          <div id="hwPlansBox" style="margin-top:14px"></div>
+        </div>
       </div>
-      <div class="card">
+      <div class="card" id="hwManualCard" style="display:none">
         <h2>Manual Provider Credentials Override (Optional)</h2>
         <div class="grid3">
           <div><label>Provider</label><select id="hwManProv"></select></div>
@@ -355,7 +363,11 @@ POST /api/cloud/shares            Create E2E encrypted share link (Cloudflare R2
           </div>
         </div>
 
-        <div class="card" style="margin-top:14px;margin-bottom:0;background:#0e1420;border-color:#263859">
+        <div id="pmHwDisabledHint" style="display:none;margin-top:12px;font-size:11px;color:var(--muted)">
+          Tip: Have a Hellworld.io proxy account? Enable the optional <b>Hellworld.io Plugin</b> in <a href="#" style="color:#60a5fa" onclick="closeModal('profileModal');switchView('plugins');return false">Plugins</a> to generate proxies directly here.
+        </div>
+
+        <div class="card" id="pmHwGeneratorCard" style="display:none;margin-top:14px;margin-bottom:0;background:#0e1420;border-color:#263859">
           <div class="row" style="justify-content:space-between;margin-bottom:8px">
             <b style="color:#60a5fa;font-size:13px">⚡ Hellworld.io Proxy Generator (Plugin)</b>
             <span class="pill" id="pmHwStatus">Checking...</span>
@@ -918,20 +930,41 @@ async function saveGeneralSettings(){
   SETTINGS = s; toast('Settings saved'); loadHealth();
 }
 
-// === Hellworld.io Proxy Provider Plugin ===
-let HW_STATE = { connected: false, providers: [], creds: {}, usage: {} };
+// === Optional Hellworld.io Proxy Provider Plugin ===
+let HW_STATE = { available: false, enabled: false, connected: false, providers: [], creds: {}, usage: {} };
 
 async function loadHellworld(){
+  const pl = await api('/api/plugins/proxy');
+  const hwPlugin = (pl.plugins || []).find(p => p.id === 'hellworld');
+  if(!hwPlugin){
+    HW_STATE = { available: false, enabled: false, connected: false, providers: [], creds: {}, usage: {} };
+    $('cnt-plugins').textContent = '0';
+    if($('hwPluginCard')) $('hwPluginCard').innerHTML = '<h2>Optional Plugins</h2><p style="color:var(--muted)">No optional proxy plugins were compiled into this binary. Rebuild with <code>--features plugin-hellworld</code> (default) to include Hellworld.io.</p>';
+    if($('hwManualCard')) $('hwManualCard').style.display = 'none';
+    if($('pmHwGeneratorCard')) $('pmHwGeneratorCard').style.display = 'none';
+    if($('pmHwDisabledHint')) $('pmHwDisabledHint').style.display = 'none';
+    return;
+  }
+
   const d = await api('/api/plugins/hellworld/state');
   if(!d.ok) return;
-  HW_STATE = d;
+  HW_STATE = { available: true, ...d };
+  const enabled = !!d.enabled;
   const activeCount = Object.keys(d.creds || {}).length;
-  $('cnt-plugins').textContent = d.connected ? `${activeCount} HW` : 'HW';
+  $('cnt-plugins').textContent = enabled ? (d.connected ? `${activeCount} HW` : 'HW') : 'Off';
   if($('hwEmail') && d.email) $('hwEmail').value = d.email;
   if($('hwBadge')){
-    $('hwBadge').textContent = d.connected ? `Connected (${activeCount} active plans)` : 'Not Connected';
-    $('hwBadge').className = 'status ' + (d.connected ? 'st-Ready' : 'st-Warming');
+    $('hwBadge').textContent = !enabled ? 'Disabled (Optional)' : (d.connected ? `Enabled · ${activeCount} plans` : 'Enabled · Not Connected');
+    $('hwBadge').className = 'status ' + (!enabled ? 'st-New' : (d.connected ? 'st-Ready' : 'st-Warming'));
   }
+  if($('hwToggleBtn')){
+    $('hwToggleBtn').textContent = enabled ? 'Disable Plugin' : 'Enable Plugin';
+    $('hwToggleBtn').className = 'btn btn-sm ' + (enabled ? 'btn-red' : 'btn-primary');
+  }
+  if($('hwConfigWrap')) $('hwConfigWrap').style.display = enabled ? 'block' : 'none';
+  if($('hwManualCard')) $('hwManualCard').style.display = enabled ? 'block' : 'none';
+  if($('pmHwGeneratorCard')) $('pmHwGeneratorCard').style.display = enabled ? 'block' : 'none';
+  if($('pmHwDisabledHint')) $('pmHwDisabledHint').style.display = enabled ? 'none' : 'block';
   if($('pmHwStatus')){
     $('pmHwStatus').textContent = d.connected ? `Connected · ${activeCount} plans` : 'Not Connected';
   }
@@ -940,6 +973,17 @@ async function loadHellworld(){
   }
   renderHwProviderSelects();
   renderHwPlansTable();
+}
+
+async function toggleHwPlugin(){
+  const next = !HW_STATE.enabled;
+  const r = await api('/api/plugins/toggle', {method:'POST', body:JSON.stringify({id:'hellworld', enabled:next})});
+  if(r.ok){
+    toast(next ? 'Hellworld.io plugin enabled!' : 'Hellworld.io plugin disabled');
+    await loadHellworld();
+  } else {
+    toast('Toggle failed: ' + (r.error || 'error'));
+  }
 }
 
 function renderHwProviderSelects(){

@@ -5,6 +5,10 @@ edition = "2021"
 description = "Free, open-source, ultra-lightweight anti-detect browser & cloud profile manager in Rust with 100% Octo Browser parity"
 license = "MIT"
 
+[features]
+default = ["plugin-hellworld"]
+plugin-hellworld = []
+
 [dependencies]
 # Async runtime & HTTP/WS server
 tokio = { version = "1", features = ["full"] }

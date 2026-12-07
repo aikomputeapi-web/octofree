@@ -1,3 +1,4 @@
+#[cfg(feature = "plugin-hellworld")]
 pub mod hellworld;
 
 use serde::{Deserialize, Serialize};
@@ -8,6 +9,8 @@ pub struct PluginInfo {
     pub name: String,
     pub version: String,
     pub description: String,
+    pub optional: bool,
+    pub enabled: bool,
     pub connected: bool,
     pub provider_count: usize,
     pub synced_plans: usize,
