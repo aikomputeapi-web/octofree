@@ -96,6 +96,9 @@ impl BrowserManager {
         let user_data_dir = self.paths.profile_dir(&profile.id);
         std::fs::create_dir_all(&user_data_dir)?;
 
+        // Apply OctoFree branded dark theme, profile accent color, profile name pill & bookmark bar
+        let _ = crate::branding::apply_profile_branding(&user_data_dir, profile, settings.port);
+
         // Resolve proxy URL
         let raw_proxy_url = if let Some(ref inline) = profile.inline_proxy {
             if !inline.trim().is_empty() {
@@ -152,7 +155,10 @@ impl BrowserManager {
             headless,
         );
 
-        // Add start pages
+        // Add start pages (defaults to OctoFree's branded Profile Start Page!)
+        if !headless {
+            args.push("--force-dark-mode".to_string());
+        }
         if let Some(u) = extra_start_url {
             if !u.trim().is_empty() {
                 args.push(u.trim().to_string());
@@ -163,8 +169,8 @@ impl BrowserManager {
                     args.push(u.trim().to_string());
                 }
             }
-        } else if !headless && !settings.default_start_url.trim().is_empty() {
-            args.push(settings.default_start_url.clone());
+        } else if !headless {
+            args.push(format!("http://127.0.0.1:{}/ntp/{}", settings.port, profile.id));
         } else {
             args.push("about:blank".to_string());
         }

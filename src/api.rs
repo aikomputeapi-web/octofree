@@ -24,6 +24,7 @@ use tower_http::cors::CorsLayer;
 use uuid::Uuid;
 
 const UI_HTML: &str = include_str!("ui/index.html");
+const NTP_HTML: &str = include_str!("ui/ntp.html");
 
 #[derive(Clone)]
 pub struct AppState {
@@ -35,8 +36,9 @@ pub struct AppState {
 
 pub fn build_router(state: AppState) -> Router {
     let router = Router::new()
-        // Embedded Octo-style SPA Web UI
+        // Embedded Octo-style SPA Web UI + Branded Profile Start Page
         .route("/", get(|| async { Html(UI_HTML) }))
+        .route("/ntp/:id", get(|| async { Html(NTP_HTML) }))
         // System & Settings
         .route("/api/health", get(health))
         .route("/api/settings", get(get_settings).put(update_settings))

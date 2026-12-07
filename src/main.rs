@@ -1,4 +1,5 @@
 mod api;
+mod branding;
 mod cloud_node;
 mod config;
 mod cookie_robot;
@@ -138,11 +139,13 @@ async fn main() -> Result<()> {
         open: false,
     }) {
         Commands::Serve { host, port, open } => {
+            let mut active_settings = settings;
+            active_settings.port = port;
             let state = api::AppState {
-                paths,
+                paths: paths.clone(),
                 db,
                 manager: manager.clone(),
-                settings: Arc::new(RwLock::new(settings)),
+                settings: Arc::new(RwLock::new(active_settings.clone())),
             };
             let app = api::build_router(state);
             let addr = format!("{}:{}", host, port);
@@ -150,11 +153,31 @@ async fn main() -> Result<()> {
             let url = format!("http://{}:{}", host, port);
             println!("OctoFree v{} listening on {}", env!("CARGO_PKG_VERSION"), url);
             if open {
-                #[cfg(windows)]
-                {
-                    let _ = std::process::Command::new("cmd")
-                        .args(["/C", "start", &url])
+                // Launch OctoFree Manager in a dedicated chromeless native app window (--app=)
+                // so it looks and feels like a standalone desktop app with zero Electron bloat.
+                let app_dir = paths.root.join("app-shell");
+                let _ = std::fs::create_dir_all(&app_dir);
+                if let Some(browser) = config::detect_browser(active_settings.browser_binary.as_deref()) {
+                    let _ = std::process::Command::new(&browser.path)
+                        .args([
+                            &format!("--app={}", url),
+                            &format!("--user-data-dir={}", app_dir.to_string_lossy()),
+                            "--window-size=1360,860",
+                            "--force-dark-mode",
+                            "--no-first-run",
+                            "--no-default-browser-check",
+                        ])
+                        .stdin(std::process::Stdio::null())
+                        .stdout(std::process::Stdio::null())
+                        .stderr(std::process::Stdio::null())
                         .spawn();
+                } else {
+                    #[cfg(windows)]
+                    {
+                        let _ = std::process::Command::new("cmd")
+                            .args(["/C", "start", &url])
+                            .spawn();
+                    }
                 }
             }
             let mgr_shutdown = manager.clone();
